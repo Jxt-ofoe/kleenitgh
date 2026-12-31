@@ -277,8 +277,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Promo Discount Flag
     let promoNotes = '';
-    if (isPromoApplied) {
-      promoNotes = ' [Promo: 10% November Website Discount Applied (Code: NOV10)]';
+    if (isPromoApplied && isPromoActive()) {
+      promoNotes = ' [Promo: 10% New Year Website Discount Applied (Code: NEWYEAR10)]';
     }
 
     const finalMessage = message ? (message + promoNotes) : (promoNotes ? promoNotes.trim() : undefined);
@@ -364,8 +364,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ============================================================================
-  // NOVEMBER 10% DISCOUNT PROMOTION POPUP & FLOATING BADGE
+  // NEW YEAR 10% DISCOUNT PROMOTION POPUP & FLOATING BADGE (Valid until Jan 31, 2027)
   // ============================================================================
+  const PROMO_END_DATE = new Date('2027-01-31T23:59:59Z');
+  const PROMO_APPLIED_KEY = 'kleenit_newyear_promo_applied';
+  const PROMO_DISMISSED_KEY = 'kleenit_newyear_promo_dismissed';
+
   const promoModal = document.getElementById('promo-popup-modal');
   const promoFloatBadge = document.getElementById('promo-floating-badge');
   const btnClosePromo = document.getElementById('btn-close-promo');
@@ -376,16 +380,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const promoAppliedBadge = document.getElementById('booking-promo-applied');
   const btnRemovePromo = document.getElementById('btn-remove-promo');
 
-  let isPromoApplied = sessionStorage.getItem('kleenit_promo_applied') === 'true';
+  function isPromoActive() {
+    return Date.now() <= PROMO_END_DATE.getTime();
+  }
+
+  // Clear legacy November promo keys if present
+  sessionStorage.removeItem('kleenit_promo_applied');
+  sessionStorage.removeItem('kleenit_promo_dismissed');
+
+  let isPromoApplied = isPromoActive() && sessionStorage.getItem(PROMO_APPLIED_KEY) === 'true';
+  if (!isPromoActive()) {
+    sessionStorage.removeItem(PROMO_APPLIED_KEY);
+  }
 
   function updatePromoBadge() {
     if (promoAppliedBadge) {
-      promoAppliedBadge.style.display = isPromoApplied ? 'flex' : 'none';
+      promoAppliedBadge.style.display = (isPromoActive() && isPromoApplied) ? 'flex' : 'none';
     }
   }
 
   function showPromoModal() {
-    if (promoModal) {
+    if (promoModal && isPromoActive()) {
       promoModal.style.display = 'flex';
     }
   }
@@ -396,94 +411,101 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Initial state check
-  updatePromoBadge();
+  if (!isPromoActive()) {
+    if (promoFloatBadge) promoFloatBadge.style.display = 'none';
+    hidePromoModal();
+    updatePromoBadge();
+  } else {
+    // Initial state check
+    updatePromoBadge();
 
-  // Auto-display popup after 2.5 seconds if not previously dismissed in this session
-  const promoDismissed = sessionStorage.getItem('kleenit_promo_dismissed');
-  if (!promoDismissed) {
-    setTimeout(() => {
-      showPromoModal();
-    }, 2500);
-  }
+    // Auto-display popup after 2.5 seconds if not previously dismissed in this session
+    const promoDismissed = sessionStorage.getItem(PROMO_DISMISSED_KEY);
+    if (!promoDismissed) {
+      setTimeout(() => {
+        showPromoModal();
+      }, 2500);
+    }
 
-  // Close / Dismiss handlers
-  if (btnClosePromo) {
-    btnClosePromo.addEventListener('click', () => {
-      hidePromoModal();
-      sessionStorage.setItem('kleenit_promo_dismissed', 'true');
-    });
-  }
-
-  if (btnDismissPromo) {
-    btnDismissPromo.addEventListener('click', () => {
-      hidePromoModal();
-      sessionStorage.setItem('kleenit_promo_dismissed', 'true');
-    });
-  }
-
-  if (promoModal) {
-    promoModal.addEventListener('click', (e) => {
-      if (e.target === promoModal) {
+    // Close / Dismiss handlers
+    if (btnClosePromo) {
+      btnClosePromo.addEventListener('click', () => {
         hidePromoModal();
-        sessionStorage.setItem('kleenit_promo_dismissed', 'true');
-      }
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && promoModal.style.display === 'flex') {
-        hidePromoModal();
-      }
-    });
-  }
-
-  // Floating badge to reopen promo anytime
-  if (promoFloatBadge) {
-    promoFloatBadge.addEventListener('click', () => {
-      showPromoModal();
-    });
-  }
-
-  // Copy Promo Code
-  if (btnCopyPromo && promoCodeText) {
-    btnCopyPromo.addEventListener('click', () => {
-      navigator.clipboard.writeText(promoCodeText.textContent.trim()).then(() => {
-        btnCopyPromo.innerHTML = '<i class="fa-solid fa-check" style="color: #10b981;"></i>';
-        setTimeout(() => {
-          btnCopyPromo.innerHTML = '<i class="fa-regular fa-copy"></i>';
-        }, 2000);
+        sessionStorage.setItem(PROMO_DISMISSED_KEY, 'true');
       });
-    });
-  }
+    }
 
-  // Claim Promo Button -> Apply discount, scroll to booking form
-  if (btnClaimPromo) {
-    btnClaimPromo.addEventListener('click', () => {
-      isPromoApplied = true;
-      sessionStorage.setItem('kleenit_promo_applied', 'true');
-      sessionStorage.setItem('kleenit_promo_dismissed', 'true');
-      hidePromoModal();
-      updatePromoBadge();
+    if (btnDismissPromo) {
+      btnDismissPromo.addEventListener('click', () => {
+        hidePromoModal();
+        sessionStorage.setItem(PROMO_DISMISSED_KEY, 'true');
+      });
+    }
 
-      // Smooth scroll to booking section
-      const contactSection = document.getElementById('contact');
-      if (contactSection) {
-        contactSection.scrollIntoView({ behavior: 'smooth' });
-        // Focus name field
-        setTimeout(() => {
-          const nameInput = document.getElementById('contact-name');
-          if (nameInput) nameInput.focus();
-        }, 600);
-      }
-    });
-  }
+    if (promoModal) {
+      promoModal.addEventListener('click', (e) => {
+        if (e.target === promoModal) {
+          hidePromoModal();
+          sessionStorage.setItem(PROMO_DISMISSED_KEY, 'true');
+        }
+      });
 
-  // Remove applied promotion
-  if (btnRemovePromo) {
-    btnRemovePromo.addEventListener('click', () => {
-      isPromoApplied = false;
-      sessionStorage.removeItem('kleenit_promo_applied');
-      updatePromoBadge();
-    });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && promoModal.style.display === 'flex') {
+          hidePromoModal();
+        }
+      });
+    }
+
+    // Floating badge to reopen promo anytime
+    if (promoFloatBadge) {
+      promoFloatBadge.addEventListener('click', () => {
+        showPromoModal();
+      });
+    }
+
+    // Copy Promo Code
+    if (btnCopyPromo && promoCodeText) {
+      btnCopyPromo.addEventListener('click', () => {
+        navigator.clipboard.writeText(promoCodeText.textContent.trim()).then(() => {
+          btnCopyPromo.innerHTML = '<i class="fa-solid fa-check" style="color: #10b981;"></i>';
+          setTimeout(() => {
+            btnCopyPromo.innerHTML = '<i class="fa-regular fa-copy"></i>';
+          }, 2000);
+        });
+      });
+    }
+
+    // Claim Promo Button -> Apply discount, scroll to booking form
+    if (btnClaimPromo) {
+      btnClaimPromo.addEventListener('click', () => {
+        if (!isPromoActive()) return;
+        isPromoApplied = true;
+        sessionStorage.setItem(PROMO_APPLIED_KEY, 'true');
+        sessionStorage.setItem(PROMO_DISMISSED_KEY, 'true');
+        hidePromoModal();
+        updatePromoBadge();
+
+        // Smooth scroll to booking section
+        const contactSection = document.getElementById('contact');
+        if (contactSection) {
+          contactSection.scrollIntoView({ behavior: 'smooth' });
+          // Focus name field
+          setTimeout(() => {
+            const nameInput = document.getElementById('contact-name');
+            if (nameInput) nameInput.focus();
+          }, 600);
+        }
+      });
+    }
+
+    // Remove applied promotion
+    if (btnRemovePromo) {
+      btnRemovePromo.addEventListener('click', () => {
+        isPromoApplied = false;
+        sessionStorage.removeItem(PROMO_APPLIED_KEY);
+        updatePromoBadge();
+      });
+    }
   }
 });
